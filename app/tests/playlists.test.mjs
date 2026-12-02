@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test, { after, before } from "node:test";
@@ -42,6 +42,80 @@ test("enqueue stores the selected playlist with the queued video", async () => {
 
   assert.equal(response.status, 202);
   assert.equal((await queue.getQueue())[0].playlistId, "PL_channel_playlist");
+});
+
+test("enqueue copies a same-name adjacent image for the thumbnail", async () => {
+  const videoPath = path.join(videosDir, "matching-thumbnail.mp4");
+  const imagePath = path.join(videosDir, "matching-thumbnail.JPEG");
+  const imageBytes = Buffer.from("jpeg-thumbnail");
+  await writeFile(videoPath, "video");
+  await writeFile(imagePath, imageBytes);
+
+  const form = new FormData();
+  form.set("fileName", path.basename(videoPath));
+  form.set("title", "Video with adjacent thumbnail");
+  const response = await enqueueApi.POST({
+    request: new Request("http://localhost/api/enqueue", {
+      method: "POST",
+      body: form,
+    }),
+  });
+
+  assert.equal(response.status, 202);
+  const entry = (await queue.getQueue()).find(
+    (queued) => queued.title === "Video with adjacent thumbnail",
+  );
+  assert.match(entry.thumbnailPath, /\.jpeg$/);
+  assert.deepEqual(await readFile(entry.thumbnailPath), imageBytes);
+  assert.notEqual(entry.thumbnailPath, imagePath);
+});
+
+test("enqueue prefers jpg when multiple matching images exist", async () => {
+  const videoPath = path.join(videosDir, "priority-thumbnail.mp4");
+  await writeFile(videoPath, "video");
+  await writeFile(path.join(videosDir, "priority-thumbnail.png"), "png");
+  await writeFile(path.join(videosDir, "priority-thumbnail.jpg"), "jpg");
+
+  const form = new FormData();
+  form.set("fileName", path.basename(videoPath));
+  form.set("title", "Thumbnail priority");
+  const response = await enqueueApi.POST({
+    request: new Request("http://localhost/api/enqueue", {
+      method: "POST",
+      body: form,
+    }),
+  });
+
+  assert.equal(response.status, 202);
+  const entry = (await queue.getQueue()).find(
+    (queued) => queued.title === "Thumbnail priority",
+  );
+  assert.match(entry.thumbnailPath, /\.jpg$/);
+  assert.equal((await readFile(entry.thumbnailPath)).toString(), "jpg");
+});
+
+test("an explicitly selected thumbnail takes priority over adjacent images", async () => {
+  const videoPath = path.join(videosDir, "manual-thumbnail.mp4");
+  await writeFile(videoPath, "video");
+  await writeFile(path.join(videosDir, "manual-thumbnail.png"), "adjacent");
+
+  const form = new FormData();
+  form.set("fileName", path.basename(videoPath));
+  form.set("title", "Manual thumbnail priority");
+  form.set("thumbnail", new File(["manual"], "chosen.jpg", { type: "image/jpeg" }));
+  const response = await enqueueApi.POST({
+    request: new Request("http://localhost/api/enqueue", {
+      method: "POST",
+      body: form,
+    }),
+  });
+
+  assert.equal(response.status, 202);
+  const entry = (await queue.getQueue()).find(
+    (queued) => queued.title === "Manual thumbnail priority",
+  );
+  assert.match(entry.thumbnailPath, /\.jpg$/);
+  assert.equal((await readFile(entry.thumbnailPath)).toString(), "manual");
 });
 
 test("playlist retrieval requests every page and maps playlist IDs and titles", async () => {
