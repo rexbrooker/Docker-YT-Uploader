@@ -177,10 +177,13 @@ import { DEMO_MODE } from "../lib/demo.ts";
           <polyline points="21 15 16 10 5 21"></polyline>
         </svg>
         <p><strong>Drop thumbnail here</strong> or click to browse</p>
-        <p class="drop-hint">JPG or PNG · Recommended 1280×720 · Max 2 MB</p>
+        <p class="drop-hint">
+          JPG or PNG · Recommended 1280×720 · Max 2 MB · Uses a same-named
+          image beside the video when none is selected
+        </p>
       </div>
       <input type="file" id="thumbInput" accept=".jpg,.jpeg,.png" />
-      {DEMO_MODE && <button class="btn btn-secondary demo-thumbnail-button" id="exampleThumbBtn" type="button">Use example thumbnail</button>}
+      {DEMO_MODE && <button class="btn btn-secondary demo-thumbnail-button" id="exampleThumbBtn" type="button">Reload matching thumbnail</button>}
     </div>
 
     <!-- Step 4: Captions -->
@@ -517,6 +520,10 @@ import { DEMO_MODE } from "../lib/demo.ts";
         titleCount.textContent = String(titleInput.value.length);
       }
     }
+
+    if (demoMode && name === "sample-coastline.mp4") {
+      await useExampleThumbnail();
+    }
   });
 
   // Character counters
@@ -550,20 +557,21 @@ import { DEMO_MODE } from "../lib/demo.ts";
     thumbZone.classList.add("has-file");
     thumbZone.innerHTML = `<p style="color:#166534">✓ <strong>${file.name}</strong></p>`;
   });
-  exampleThumbBtn?.addEventListener("click", async () => {
+  async function useExampleThumbnail() {
     try {
-      const response = await fetch("/demo/sample-thumbnail.png");
+      const response = await fetch("/demo/sample-coastline.png");
       if (!response.ok) throw new Error("Could not load the example thumbnail.");
-      const file = new File([await response.blob()], "sample-thumbnail.png", {
+      const file = new File([await response.blob()], "sample-coastline.png", {
         type: "image/png",
       });
       thumbFile = file;
       thumbZone.classList.add("has-file");
-      thumbZone.innerHTML = `<img src="/demo/sample-thumbnail.png" alt="Example thumbnail preview" style="max-width:100%;max-height:140px;object-fit:contain;border-radius:6px"><p style="color:#166534">✓ <strong>${file.name}</strong></p>`;
+      thumbZone.innerHTML = `<img src="/demo/sample-coastline.png" alt="Matching thumbnail preview" style="max-width:100%;max-height:140px;object-fit:contain;border-radius:6px"><p style="color:#166534">✓ Automatically matched: <strong>${file.name}</strong></p>`;
     } catch (error) {
       showStatus(error instanceof Error ? error.message : "Could not load the example thumbnail.", "error");
     }
-  });
+  }
+  exampleThumbBtn?.addEventListener("click", useExampleThumbnail);
   setupDropZone(capZone, capInput, [], (file) => {
     capFile = file;
     capZone.classList.add("has-file");

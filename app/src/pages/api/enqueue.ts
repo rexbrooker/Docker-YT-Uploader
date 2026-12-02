@@ -4,7 +4,7 @@
 
 import type { APIRoute } from "astro";
 import { randomUUID } from "node:crypto";
-import { writeFile, unlink } from "node:fs/promises";
+import { writeFile, unlink, readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { DATA_DIR, VIDEOS_DIR } from "../../lib/paths.ts";
 import {
@@ -102,7 +102,8 @@ export const POST: APIRoute = async ({ request }) => {
     const validationError = validateEntry(entry);
     if (validationError) return json({ error: validationError }, 422);
 
-    // Save thumbnail
+    // Prefer a thumbnail explicitly selected in the form. Otherwise, use an
+    // adjacent image whose base name matches the video file.
     const thumbFile = form.get("thumbnail") as File | null;
     if (thumbFile && thumbFile.size > 0) {
       const ext = path.extname(thumbFile.name).toLowerCase() || ".jpg";
@@ -112,6 +113,29 @@ export const POST: APIRoute = async ({ request }) => {
         Buffer.from(await thumbFile.arrayBuffer()),
       );
       entry.thumbnailPath = thumbnailPath;
+    } else {
+      const videoBaseName = path.basename(filePath, path.extname(filePath));
+      const videoDirectoryFiles = await readdir(VIDEOS_DIR, { withFileTypes: true });
+      const matchingImage = [".jpg", ".jpeg", ".png"]
+        .map((extension) =>
+          videoDirectoryFiles.find((candidate) => {
+            if (!candidate.isFile()) return false;
+            const candidateExtension = path.extname(candidate.name).toLowerCase();
+            const candidateBaseName = path.basename(candidate.name, path.extname(candidate.name));
+            return candidateBaseName === videoBaseName && candidateExtension === extension;
+          }),
+        )
+        .find(Boolean);
+
+      if (matchingImage) {
+        const imageExtension = path.extname(matchingImage.name).toLowerCase();
+        thumbnailPath = path.join(DATA_DIR, "thumbnails", `${entry.id}${imageExtension}`);
+        await writeFile(
+          thumbnailPath,
+          await readFile(path.join(VIDEOS_DIR, matchingImage.name)),
+        );
+        entry.thumbnailPath = thumbnailPath;
+      }
     }
 
     // Save caption
