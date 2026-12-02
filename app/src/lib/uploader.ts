@@ -253,6 +253,24 @@ export async function uploadEntry(entry: QueueEntry): Promise<void> {
 
     console.log(`[uploader] Upload complete: https://youtu.be/${videoId}`);
 
+    // Add the uploaded video to the selected playlist after YouTube assigns its ID.
+    if (entry.playlistId) {
+      try {
+        await youtube.playlistItems.insert({
+          part: ["snippet"],
+          requestBody: {
+            snippet: {
+              playlistId: entry.playlistId,
+              resourceId: { kind: "youtube#video", videoId },
+            },
+          },
+        });
+        console.log(`[uploader] Added ${videoId} to playlist ${entry.playlistId}`);
+      } catch (err) {
+        console.warn("[uploader] Playlist assignment failed (non-fatal):", err);
+      }
+    }
+
     // Thumbnail upload - non-fatal
     if (entry.thumbnailPath && existsSync(entry.thumbnailPath)) {
       try {
