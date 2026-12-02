@@ -4,7 +4,7 @@
 
 import type { APIRoute } from "astro";
 import { randomUUID } from "node:crypto";
-import { writeFile, unlink } from "node:fs/promises";
+import { writeFile, unlink, readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { DATA_DIR, VIDEOS_DIR } from "../../lib/paths.ts";
 import {
@@ -99,7 +99,8 @@ export const POST: APIRoute = async ({ request }) => {
     const validationError = validateEntry(entry);
     if (validationError) return json({ error: validationError }, 422);
 
-    // Save thumbnail
+    // Use an explicitly selected thumbnail first. Otherwise, look for an
+    // adjacent image with the same base name as the video.
     const thumbFile = form.get("thumbnail") as File | null;
     if (thumbFile && thumbFile.size > 0) {
       const ext = path.extname(thumbFile.name).toLowerCase() || ".jpg";
@@ -109,6 +110,36 @@ export const POST: APIRoute = async ({ request }) => {
         Buffer.from(await thumbFile.arrayBuffer()),
       );
       entry.thumbnailPath = thumbnailPath;
+    } else {
+      const videoExt = path.extname(filePath);
+      const baseName = path.basename(filePath, videoExt);
+      const imageNames = await readdir(VIDEOS_DIR, { withFileTypes: true });
+      const image = [".jpg", ".jpeg", ".png"]
+        .map((extension) =>
+          imageNames.find((candidate) => {
+            if (!candidate.isFile()) return false;
+            const candidateExt = path.extname(candidate.name).toLowerCase();
+            const candidateBase = path.basename(
+              candidate.name,
+              path.extname(candidate.name),
+            );
+            return candidateBase === baseName && candidateExt === extension;
+          }),
+        )
+        .find(Boolean);
+      if (image) {
+        const imageExt = path.extname(image.name).toLowerCase();
+        thumbnailPath = path.join(
+          DATA_DIR,
+          "thumbnails",
+          `${entry.id}${imageExt}`,
+        );
+        await writeFile(
+          thumbnailPath,
+          await readFile(path.join(VIDEOS_DIR, image.name)),
+        );
+        entry.thumbnailPath = thumbnailPath;
+      }
     }
 
     // Save caption
