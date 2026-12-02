@@ -85,7 +85,7 @@ To explore the uploader interface without Google credentials or YouTube requests
 DEMO_MODE=true docker compose up --build -d
 ```
 
-Then open `http://localhost:4321`. Demo mode shows sample videos, metadata, and a sample queue. Reorder, pause, resume, and cancel work on the in-memory sample queue, which resets when the server restarts. Setup authentication and YouTube uploads remain disabled. Turn demo mode off by restarting with `DEMO_MODE=false` (or without the variable).
+Then open `http://localhost:4321`. Demo mode shows sample videos, metadata, and a sample queue. Reorder, pause, resume, and cancel work on the in-memory sample queue, which resets when the server restarts. Select the sample video and use **Use example thumbnail** to try the thumbnail picker. Setup authentication and YouTube uploads remain disabled. Turn demo mode off by restarting with `DEMO_MODE=false` (or without the variable).
 
 #### Download and start the container
 

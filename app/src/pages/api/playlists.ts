@@ -2,6 +2,7 @@
 import type { APIRoute } from "astro";
 import { google } from "googleapis";
 import { getAuthenticatedClient } from "../../lib/auth.ts";
+import { DEMO_MODE } from "../../lib/demo.ts";
 
 const json = (body: object, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -35,6 +36,7 @@ export async function listChannelPlaylists(youtube: any) {
 }
 
 export const GET: APIRoute = async () => {
+  if (DEMO_MODE) return json({ playlists: [{ id: "demo-playlist", title: "Demo playlist" }] });
   try {
     const auth = await getAuthenticatedClient();
     const youtube = google.youtube({ version: "v3", auth });

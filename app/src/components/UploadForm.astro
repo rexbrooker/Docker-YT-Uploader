@@ -180,6 +180,7 @@ import { DEMO_MODE } from "../lib/demo.ts";
         <p class="drop-hint">JPG or PNG · Recommended 1280×720 · Max 2 MB</p>
       </div>
       <input type="file" id="thumbInput" accept=".jpg,.jpeg,.png" />
+      {DEMO_MODE && <button class="btn btn-secondary demo-thumbnail-button" id="exampleThumbBtn" type="button">Use example thumbnail</button>}
     </div>
 
     <!-- Step 4: Captions -->
@@ -405,6 +406,7 @@ import { DEMO_MODE } from "../lib/demo.ts";
   const descCount = document.getElementById("descCount")!;
   const thumbZone = document.getElementById("thumbZone")!;
   const thumbInput = document.getElementById("thumbInput") as HTMLInputElement;
+  const exampleThumbBtn = document.getElementById("exampleThumbBtn");
   const capZone = document.getElementById("capZone")!;
   const capInput = document.getElementById("capInput") as HTMLInputElement;
   const schedPubToggle = document.getElementById(
@@ -547,6 +549,20 @@ import { DEMO_MODE } from "../lib/demo.ts";
     thumbFile = file;
     thumbZone.classList.add("has-file");
     thumbZone.innerHTML = `<p style="color:#166534">✓ <strong>${file.name}</strong></p>`;
+  });
+  exampleThumbBtn?.addEventListener("click", async () => {
+    try {
+      const response = await fetch("/demo/sample-thumbnail.png");
+      if (!response.ok) throw new Error("Could not load the example thumbnail.");
+      const file = new File([await response.blob()], "sample-thumbnail.png", {
+        type: "image/png",
+      });
+      thumbFile = file;
+      thumbZone.classList.add("has-file");
+      thumbZone.innerHTML = `<img src="/demo/sample-thumbnail.png" alt="Example thumbnail preview" style="max-width:100%;max-height:140px;object-fit:contain;border-radius:6px"><p style="color:#166534">✓ <strong>${file.name}</strong></p>`;
+    } catch (error) {
+      showStatus(error instanceof Error ? error.message : "Could not load the example thumbnail.", "error");
+    }
   });
   setupDropZone(capZone, capInput, [], (file) => {
     capFile = file;
